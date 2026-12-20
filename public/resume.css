@@ -1,0 +1,284 @@
+/* 简历纸张：屏幕按 A4 像素宽度（794px）排版，打印时切换为毫米单位 */
+
+.paper {
+  --accent: #2E7D6F;
+  --fs: 14px;
+  width: 794px;
+  min-height: 1123px;
+  padding: 56px 56px 48px;
+  background: #FFFFFF;
+  color: #24292F;
+  font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", -apple-system, system-ui, sans-serif;
+  font-size: var(--fs);
+  line-height: 1.62;
+  position: relative;
+  overflow: hidden;
+}
+
+/* ---------------- 通用块 ---------------- */
+
+.c-name,
+.s-name h1,
+.k-name-box h1 {
+  margin: 0;
+  font-weight: 700;
+  letter-spacing: .4px;
+  line-height: 1.2;
+}
+
+.is-empty { color: #C3CAD3 !important; }
+
+.p-sec { margin-top: 18px; }
+
+.p-h2 {
+  position: relative;
+  margin: 0 0 10px;
+  padding-bottom: 6px;
+  font-size: .95em;
+  font-weight: 700;
+  letter-spacing: 2.5px;
+  color: var(--accent);
+}
+
+.p-h2::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: var(--accent);
+  opacity: .25;
+}
+
+.p-text { margin: 0; color: #363C45; }
+
+.p-list { margin: 5px 0 0; padding-left: 1.2em; color: #363C45; }
+
+.p-list li { margin-bottom: 3px; }
+
+.p-list li::marker { color: var(--accent); }
+
+.entry { margin-bottom: 13px; }
+
+.entry:last-child { margin-bottom: 0; }
+
+.entry-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.entry-title { font-weight: 600; }
+
+.entry-time {
+  color: #7B848F;
+  font-size: .84em;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.entry-link {
+  margin: 2px 0 0;
+  font-size: .82em;
+  color: #7B848F;
+  word-break: break-all;
+}
+
+.entry-tag {
+  display: inline-block;
+  margin-top: 2px;
+  font-size: .82em;
+  color: #6B7480;
+}
+
+.p-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.p-chip {
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: .84em;
+  color: #2E3640;
+  background: #F2F5F4;
+  background: color-mix(in srgb, var(--accent) 9%, #fff);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .04);
+}
+
+.paper-empty {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 46%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: #B6BDC7;
+  font-size: .95em;
+  text-align: center;
+  pointer-events: none;
+}
+
+.paper-empty strong { font-size: 1.35em; color: #9AA3AF; }
+
+/* ---------------- 模板一：经典单栏 ---------------- */
+
+.tpl-classic .c-head {
+  padding-bottom: 16px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid #E8EDF1;
+}
+
+.tpl-classic .c-name { font-size: 1.95em; }
+
+.tpl-classic .c-role {
+  margin: 5px 0 0;
+  font-size: 1.02em;
+  font-weight: 600;
+  color: var(--accent);
+  letter-spacing: .4px;
+}
+
+.tpl-classic .c-contact {
+  margin: 9px 0 0;
+  font-size: .86em;
+  color: #6C7480;
+}
+
+.sep { margin: 0 7px; color: #C7CDD6; }
+
+/* ---------------- 模板二：左右分栏 ---------------- */
+
+.tpl-sidebar {
+  display: flex;
+  padding: 0;
+  align-items: stretch;
+}
+
+.tpl-sidebar .s-side {
+  width: 244px;
+  flex-shrink: 0;
+  padding: 46px 24px 46px 28px;
+  background: #F4F7F6;
+  background: color-mix(in srgb, var(--accent) 7%, #fff);
+}
+
+.tpl-sidebar .s-name h1 {
+  font-size: 1.62em;
+  line-height: 1.28;
+}
+
+.tpl-sidebar .s-role {
+  margin: 7px 0 0;
+  font-size: .9em;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.tpl-sidebar .s-block { margin-top: 24px; }
+
+.tpl-sidebar .s-block h3 {
+  margin: 0 0 9px;
+  font-size: .78em;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: var(--accent);
+}
+
+.tpl-sidebar .s-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: .84em;
+  line-height: 1.9;
+  color: #414A55;
+}
+
+.tpl-sidebar .s-list li { word-break: break-all; }
+
+.tpl-sidebar .s-edu { margin-bottom: 12px; }
+.tpl-sidebar .s-edu:last-child { margin-bottom: 0; }
+
+.tpl-sidebar .s-edu-school { font-weight: 600; font-size: .9em; }
+.tpl-sidebar .s-edu-major { font-size: .82em; color: #55606C; }
+.tpl-sidebar .s-edu-time { font-size: .78em; color: #8A93A0; }
+
+.tpl-sidebar .s-main {
+  flex: 1;
+  min-width: 0;
+  padding: 46px 36px 46px 34px;
+}
+
+.tpl-sidebar .p-h2 { letter-spacing: 2px; }
+
+.tpl-sidebar .p-chips { gap: 5px; }
+
+.tpl-sidebar .p-chip { font-size: .76em; padding: 1px 8px; }
+
+/* ---------------- 模板三：紧凑 ---------------- */
+
+.tpl-compact { padding: 44px 48px 40px; }
+
+.tpl-compact .k-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  padding-bottom: 14px;
+  border-bottom: 2px solid var(--accent);
+}
+
+.tpl-compact .k-name-box h1 { font-size: 1.8em; }
+
+.tpl-compact .k-role {
+  margin: 4px 0 0;
+  font-size: .95em;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.tpl-compact .k-contact {
+  margin: 0;
+  max-width: 48%;
+  text-align: right;
+  font-size: .8em;
+  line-height: 1.85;
+  color: #6C7480;
+}
+
+.tpl-compact .p-sec { margin-top: 14px; }
+
+.tpl-compact .p-h2 {
+  font-size: .84em;
+  letter-spacing: 1.6px;
+  margin-bottom: 7px;
+  padding-bottom: 4px;
+}
+
+.tpl-compact .entry { margin-bottom: 10px; }
+
+.tpl-compact .p-list li { margin-bottom: 2px; }
+
+/* ---------------- 打印 ---------------- */
+
+@media print {
+  .paper {
+    width: 210mm;
+    min-height: 297mm;
+    padding: 15mm 14mm;
+    box-shadow: none;
+    overflow: visible;
+    font-size: var(--fs);
+  }
+
+  .tpl-sidebar { padding: 0; }
+
+  .tpl-sidebar .s-side { width: 62mm; padding: 14mm 6mm; }
+
+  .tpl-sidebar .s-main { padding: 14mm 12mm; }
+
+  .tpl-compact { padding: 13mm 12mm; }
+
+  .paper-empty { display: none; }
+}

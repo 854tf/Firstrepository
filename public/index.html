@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>简历工坊 · 在线简历生成器</title>
+  <meta name="description" content="左边填、右边看，三套模板随时切换，导出一页纸 PDF。数据存在自己的服务器上，不经过第三方。">
+  <meta name="theme-color" content="#2E7D6F">
+  <meta property="og:title" content="简历工坊 · 在线简历生成器">
+  <meta property="og:description" content="可视化编辑、实时预览、一键导出 PDF 的开源简历生成器">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/resume.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="#/" title="新建一份简历">
+    <span class="logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 3h9l4 4v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/>
+        <path d="M14 3v5h5"/>
+        <path d="M9 13h6M9 17h4"/>
+      </svg>
+    </span>
+    <span class="brand-text">
+      <strong>简历工坊</strong>
+      <em>Resume Workshop</em>
+    </span>
+  </a>
+
+  <div class="toolbar">
+    <div class="seg" id="templateSwitch" role="group" aria-label="模板">
+      <button data-tpl="classic" class="on">经典</button>
+      <button data-tpl="sidebar">左右分栏</button>
+      <button data-tpl="compact">紧凑</button>
+    </div>
+
+    <div class="swatches" id="accentPicker" role="group" aria-label="主题色"></div>
+
+    <label class="size-pick">
+      <span>字号</span>
+      <select id="sizeSelect">
+        <option value="12">小</option>
+        <option value="13">偏小</option>
+        <option value="14" selected>标准</option>
+        <option value="15">偏大</option>
+        <option value="16">大</option>
+      </select>
+    </label>
+
+    <span class="save-state" id="saveState">已保存</span>
+
+    <button class="btn ghost" id="btnSample" title="填入一份示例内容">示例</button>
+    <button class="btn ghost" id="btnImport" title="导入之前导出的 JSON">导入</button>
+    <button class="btn ghost" id="btnExport" title="导出为 JSON 备份">导出</button>
+    <button class="btn ghost" id="btnShare" title="生成只读分享链接">分享</button>
+    <button class="btn dark" id="btnPrint" title="在打印窗口选择“另存为 PDF”">导出 PDF</button>
+  </div>
+</header>
+
+<div class="readonly-bar" id="readonlyBar" hidden>
+  这是一份只读简历（没有编辑密钥）。想改内容请回到自己的编辑页，或直接导出 PDF。
+</div>
+
+<main class="workspace">
+  <aside class="editor" id="editor" aria-label="简历编辑区"></aside>
+
+  <section class="preview-pane" id="previewPane">
+    <div class="preview-hint">
+      <span>实时预览 · A4</span>
+      <span class="hint-tip">导出 PDF 时，在打印窗口把「边距」选为「无」，就能得到一页纸的排版</span>
+    </div>
+    <div class="holder" id="holder">
+      <div class="paper-wrap" id="paperWrap">
+        <article class="paper" id="paper"></article>
+      </div>
+    </div>
+  </section>
+</main>
+
+<nav class="mobile-tabs" id="mobileTabs">
+  <button class="on" data-tab="editor">编辑</button>
+  <button data-tab="preview">预览</button>
+</nav>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<input type="file" id="fileInput" accept="application/json,.json" hidden>
+
+<noscript>
+  <p style="padding:24px">这个页面需要启用 JavaScript 才能编辑简历。</p>
+</noscript>
+
+<script src="/app.js" type="module"></script>
+</body>
+</html>
