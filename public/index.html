@@ -55,6 +55,7 @@
     <button class="btn ghost" id="btnImport" title="导入之前导出的 JSON">导入</button>
     <button class="btn ghost" id="btnExport" title="导出为 JSON 备份">导出</button>
     <button class="btn ghost" id="btnShare" title="生成只读分享链接">分享</button>
+    <button class="btn ghost" id="btnServerPdf" title="由服务器直接生成并下载 PDF" hidden>服务端导出</button>
     <button class="btn dark" id="btnPrint" title="在打印窗口选择“另存为 PDF”">导出 PDF</button>
   </div>
 </header>
@@ -86,6 +87,19 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="fileInput" accept="application/json,.json" hidden>
+
+<div class="gate" id="gate" hidden>
+  <form class="gate-card" id="gateForm">
+    <h2>这份简历已加密</h2>
+    <p>作者给分享链接设置了访问密码，输入后即可查看。</p>
+    <input id="gateInput" type="password" autocomplete="current-password" placeholder="请输入访问密码" maxlength="64" required>
+    <div class="gate-actions">
+      <button class="btn dark" type="submit">查看简历</button>
+      <a class="btn ghost" href="#/" id="gateBack">回首页</a>
+    </div>
+    <p class="gate-err" id="gateErr" hidden></p>
+  </form>
+</div>
 
 <noscript>
   <p style="padding:24px">这个页面需要启用 JavaScript 才能编辑简历。</p>

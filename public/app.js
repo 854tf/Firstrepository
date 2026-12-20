@@ -13,7 +13,10 @@ const state = {
   dirty: false,
   saveTimer: 0,
   rafId: 0,
-  openMap: { basic: true, summary: true, exp: true, proj: false, edu: true, skills: true }
+  protected: false,
+  accessKey: '',
+  pdfReady: false,
+  openMap: { basic: true, summary: true, exp: true, proj: false, edu: true, skills: true, share: false }
 }
 
 const $ = (sel) => document.querySelector(sel)
@@ -179,6 +182,23 @@ function eduItem(item, index) {
     '</div>'
 }
 
+function shareBody() {
+  const status = state.protected
+    ? '已开启：别人打开只读链接时，必须先输入访问密码。'
+    : '未开启：拿到只读链接的人都能直接查看。'
+
+  return '<div class="share-box">' +
+    '<p class="share-status' + (state.protected ? ' on' : '') + '">' + status + '</p>' +
+    '<label class="field"><span class="f-label">访问密码（4–64 位）</span>' +
+    '<input class="f-input" id="sharePassword" type="password" autocomplete="new-password" maxlength="64" placeholder="' +
+    (state.protected ? '输入新密码可覆盖现有密码' : '设置后分享链接需要密码') + '"></label>' +
+    '<div class="share-actions">' +
+    '<button type="button" class="btn dark" data-act="set-password">保存密码</button>' +
+    (state.protected ? '<button type="button" class="btn ghost" data-act="clear-password">取消密码</button>' : '') +
+    '</div>' +
+    '</div>'
+}
+
 function renderEditor() {
   const d = state.data
   const p = d.profile
@@ -223,7 +243,8 @@ function renderEditor() {
     section('exp', '工作 / 实习经历', d.experiences.length, expBody, '没有实习也没关系，把课程项目、竞赛、开源贡献按这个结构写。') +
     section('proj', '项目经历', d.projects.length, projBody, '每条尽量写清「用什么技术、解决了什么问题、结果是多少」。') +
     section('edu', '教育经历', d.education.length, eduBody) +
-    section('skills', '技能标签', d.skills.length, skillsBody)
+    section('skills', '技能标签', d.skills.length, skillsBody) +
+    section('share', '分享与访问密码', 0, shareBody(), '密码只保存加盐哈希，忘了只能重设；编辑链接（带密钥）不受密码影响。')
 
   $('#templateSwitch').querySelectorAll('button').forEach(function (btn) {
     btn.classList.toggle('on', btn.dataset.tpl === d.theme.template)
@@ -457,10 +478,12 @@ async function doSave() {
       const res = await api('POST', '/api/resumes', { data: state.data })
       state.id = res.id
       state.editKey = res.editKey
+      state.protected = !!res.protected
       rememberKey(res.id, res.editKey)
       history.replaceState(null, '', '#/edit/' + res.id)
     } else {
-      await api('PUT', '/api/resumes/' + state.id, { data: state.data }, { 'X-Edit-Key': state.editKey })
+      const res = await api('PUT', '/api/resumes/' + state.id, { data: state.data }, { 'X-Edit-Key': state.editKey })
+      state.protected = !!res.protected
     }
     state.dirty = false
     setSaveState('已保存', 'saved')
@@ -479,26 +502,53 @@ function saveDraft() {
 /* ---------------- 路由与加载 ---------------- */
 
 async function load(id, readonly) {
+  let res
   try {
-    const res = await api('GET', '/api/resumes/' + id)
-    state.id = id
-    state.data = ensureShape(res.data)
-    const keys = readKeys()
-    state.editKey = keys[id] || ''
-    state.readonly = readonly || !state.editKey
-    applyMode()
-    renderEditor()
-    renderPreview()
-    fit()
+    const headers = {}
+    if (state.accessKey) headers['X-Access-Key'] = state.accessKey
+    res = await api('GET', '/api/resumes/' + id, undefined, headers)
   } catch (err) {
+    if (err.status === 401) {
+      showGate(id)
+      return
+    }
     toast(err.message || '简历加载失败')
     startNew()
+    return
   }
+
+  hideGate()
+  state.id = id
+  state.data = ensureShape(res.data)
+  state.protected = !!res.protected
+  const keys = readKeys()
+  state.editKey = keys[id] || ''
+  state.readonly = readonly || !state.editKey
+  applyMode()
+  renderEditor()
+  renderPreview()
+  fit()
+}
+
+function showGate(id) {
+  state.gateId = id
+  const gate = $('#gate')
+  gate.hidden = false
+  const err = $('#gateErr')
+  err.hidden = true
+  $('#gateInput').value = ''
+  setTimeout(function () { $('#gateInput').focus() }, 30)
+}
+
+function hideGate() {
+  $('#gate').hidden = true
 }
 
 function startNew() {
   state.id = null
   state.editKey = ''
+  state.accessKey = ''
+  state.protected = false
   state.readonly = false
   let draft = null
   try { draft = JSON.parse(localStorage.getItem(DRAFT_STORE) || 'null') } catch (e) { draft = null }
@@ -526,21 +576,116 @@ function applyMode() {
   }
 }
 
+function parseHash() {
+  const raw = location.hash.replace(/^#/, '')
+  const mark = raw.indexOf('?')
+  const pathPart = mark === -1 ? raw : raw.slice(0, mark)
+  const params = new URLSearchParams(mark === -1 ? '' : raw.slice(mark + 1))
+  return { path: pathPart, params: params }
+}
+
 function route() {
-  const hash = location.hash.replace(/^#/, '')
-  const view = hash.match(/^\/r\/([a-f0-9]+)$/i)
-  const edit = hash.match(/^\/edit\/([a-f0-9]+)$/i)
-  if (view) load(view[1], true)
+  const view = parseHash().path
+  const r = view.match(/^\/r\/([a-f0-9]+)$/i)
+  const edit = view.match(/^\/edit\/([a-f0-9]+)$/i)
+  if (r) { hideGate(); load(r[1], true) }
   else if (edit) {
-    if (state.id === edit[1]) return
+    if (state.id === edit[1] && !state.dirty) return
     load(edit[1], false)
   } else startNew()
+}
+
+/* ---------------- 分享密码与服务端导出 ---------------- */
+
+async function applyPassword(value) {
+  if (!state.id) await doSave()
+  if (!state.id) {
+    toast('先填写内容，保存之后才能设置密码')
+    return
+  }
+  try {
+    const res = await api('PUT', '/api/resumes/' + state.id,
+      { data: state.data, password: value || '' },
+      { 'X-Edit-Key': state.editKey })
+    state.protected = !!res.protected
+    state.dirty = false
+    setSaveState('已保存', 'saved')
+    renderEditor()
+    toast(res.protected ? '已开启访问密码，分享链接需要密码' : '已取消访问密码')
+  } catch (err) {
+    toast(err.message || '设置密码失败')
+  }
+}
+
+async function exportServerPdf() {
+  if (!state.id) await doSave()
+  if (!state.id) {
+    toast('先填写内容再导出')
+    return
+  }
+
+  const btn = $('#btnServerPdf')
+  btn.disabled = true
+  toast('服务器正在生成 PDF…')
+  try {
+    const headers = { 'X-Edit-Key': state.editKey }
+    if (state.accessKey) headers['X-Access-Key'] = state.accessKey
+
+    const res = await fetch('/api/resumes/' + state.id + '/pdf', { method: 'POST', headers: headers })
+    if (!res.ok) {
+      let message = '导出失败'
+      try {
+        const payload = await res.json()
+        if (payload && payload.error) message = payload.error
+      } catch (e) {}
+      throw new Error(message)
+    }
+
+    const blob = await res.blob()
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = (state.data.profile.name || '简历') + '-简历.pdf'
+    a.click()
+    setTimeout(function () { URL.revokeObjectURL(a.href) }, 1500)
+    toast('PDF 已生成并开始下载')
+  } catch (err) {
+    toast((err.message || '服务端导出失败') + '，改用浏览器打印')
+    setTimeout(function () { window.print() }, 400)
+  } finally {
+    btn.disabled = false
+  }
+}
+
+async function checkCapabilities() {
+  try {
+    const res = await api('GET', '/api/health')
+    state.pdfReady = !!(res && res.pdf)
+    $('#btnServerPdf').hidden = !state.pdfReady
+  } catch (e) {
+    $('#btnServerPdf').hidden = true
+  }
 }
 
 /* ---------------- 交互 ---------------- */
 
 function bindEvents() {
   const editor = $('#editor')
+
+  $('#gateForm').addEventListener('submit', async function (e) {
+    e.preventDefault()
+    const pw = $('#gateInput').value.trim()
+    if (!pw) return
+    state.accessKey = pw
+    await load(state.gateId, true)
+    if (!$('#gate').hidden) {
+      $('#gateInput').value = pw
+      const err = $('#gateErr')
+      err.textContent = '密码不对，请再试一次'
+      err.hidden = false
+      $('#gateInput').focus()
+      $('#gateInput').select()
+    }
+  })
 
   editor.addEventListener('input', function (e) {
     const el = e.target
@@ -558,6 +703,24 @@ function bindEvents() {
   })
 
   editor.addEventListener('click', function (e) {
+    const act = e.target.closest('[data-act]')
+    if (act) {
+      const name = act.dataset.act
+      if (name === 'set-password') {
+        const input = $('#sharePassword')
+        const pw = input ? input.value.trim() : ''
+        if (pw.length < 4) {
+          toast('密码至少 4 位')
+          return
+        }
+        applyPassword(pw)
+      } else if (name === 'clear-password') {
+        if (!confirm('取消后，拿到链接的人无需密码就能查看，继续吗？')) return
+        applyPassword('')
+      }
+      return
+    }
+
     const addBtn = e.target.closest('[data-add]')
     if (addBtn) {
       const key = addBtn.dataset.add
@@ -665,13 +828,16 @@ function bindEvents() {
       return
     }
     const url = location.origin + location.pathname + '#/r/' + state.id
+    const tip = state.protected ? '只读链接已复制（对方需要输入访问密码）：' : '只读链接已复制：'
     try {
       await navigator.clipboard.writeText(url)
-      toast('只读链接已复制：' + url)
+      toast(tip + url)
     } catch (e) {
-      window.prompt('复制这个只读链接分享给别人：', url)
+      window.prompt(tip, url)
     }
   })
+
+  $('#btnServerPdf').addEventListener('click', exportServerPdf)
 
   $('#btnPrint').addEventListener('click', function () {
     renderPreview()
@@ -757,12 +923,44 @@ function buildAccentPicker() {
   }).join('')
 }
 
+function readBoot() {
+  const meta = document.querySelector('meta[name="resume-boot"]')
+  if (!meta) return null
+  try {
+    const bin = atob(meta.getAttribute('content') || '')
+    const bytes = new Uint8Array(bin.length)
+    for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i)
+    const parsed = JSON.parse(new TextDecoder('utf-8').decode(bytes))
+    return parsed && parsed.data ? parsed : null
+  } catch (e) {
+    return null
+  }
+}
+
 function boot() {
   buildAccentPicker()
   bindEvents()
+
+  // 服务端打印页会把简历数据以 meta 内联进来，这里同步渲染，避免无头浏览器截到空白页
+  const bootPack = readBoot()
+  if (bootPack) {
+    state.id = bootPack.id || null
+    state.data = ensureShape(bootPack.data)
+    state.protected = !!bootPack.protected
+    state.readonly = true
+    document.body.classList.add('print-mode')
+    applyMode()
+    renderEditor()
+    renderPreview()
+    fit()
+    setTimeout(fit, 120)
+    return
+  }
+
   route()
   fit()
   setTimeout(fit, 300)
+  checkCapabilities()
 }
 
 boot()

@@ -1,8 +1,8 @@
 {
   "name": "resume-workshop",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
-  "description": "简历工坊：可视化编辑、三套模板、一键导出 PDF 的在线简历生成器，零依赖 Node 服务",
+  "description": "简历工坊：可视化编辑、三套模板、分享密码、一键导出 PDF 的在线简历生成器，零依赖 Node 服务",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

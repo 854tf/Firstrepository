@@ -39,16 +39,24 @@ function createSqliteStore(sqlite) {
     '  id TEXT PRIMARY KEY,' +
     '  edit_key TEXT NOT NULL,' +
     '  data TEXT NOT NULL,' +
+    '  password_hash TEXT,' +
+    '  password_salt TEXT,' +
     '  created_at INTEGER NOT NULL,' +
     '  updated_at INTEGER NOT NULL' +
     ')'
   )
 
+  // 兼容早期版本创建的库
+  const columns = db.prepare('PRAGMA table_info(resumes)').all().map(function (c) { return c.name })
+  if (columns.indexOf('password_hash') === -1) db.exec('ALTER TABLE resumes ADD COLUMN password_hash TEXT')
+  if (columns.indexOf('password_salt') === -1) db.exec('ALTER TABLE resumes ADD COLUMN password_salt TEXT')
+
   const insertStmt = db.prepare(
-    'INSERT INTO resumes (id, edit_key, data, created_at, updated_at) VALUES (?, ?, ?, ?, ?)'
+    'INSERT INTO resumes (id, edit_key, data, password_hash, password_salt, created_at, updated_at)' +
+    ' VALUES (?, ?, ?, ?, ?, ?, ?)'
   )
   const getStmt = db.prepare('SELECT * FROM resumes WHERE id = ?')
-  const updateStmt = db.prepare('UPDATE resumes SET data = ?, updated_at = ? WHERE id = ?')
+  const updateStmt = db.prepare('UPDATE resumes SET data = ?, password_hash = ?, password_salt = ?, updated_at = ? WHERE id = ?')
   const deleteStmt = db.prepare('DELETE FROM resumes WHERE id = ?')
   const countStmt = db.prepare('SELECT COUNT(*) AS count FROM resumes')
 
@@ -58,6 +66,8 @@ function createSqliteStore(sqlite) {
       id: row.id,
       editKey: row.edit_key,
       data: JSON.parse(row.data),
+      passwordHash: row.password_hash || '',
+      passwordSalt: row.password_salt || '',
       createdAt: row.created_at,
       updatedAt: row.updated_at
     }
@@ -66,19 +76,41 @@ function createSqliteStore(sqlite) {
   return {
     name: 'sqlite',
     file: file,
-    create(id, editKey, data) {
+    create(id, editKey, data, auth) {
       const now = Date.now()
-      insertStmt.run(id, editKey, JSON.stringify(data), now, now)
-      return { id: id, editKey: editKey, data: data, createdAt: now, updatedAt: now }
+      const a = auth || {}
+      insertStmt.run(id, editKey, JSON.stringify(data), a.hash || null, a.salt || null, now, now)
+      return {
+        id: id,
+        editKey: editKey,
+        data: data,
+        passwordHash: a.hash || '',
+        passwordSalt: a.salt || '',
+        createdAt: now,
+        updatedAt: now
+      }
     },
     get(id) {
       return toRecord(getStmt.get(id))
     },
-    update(id, data) {
+    // auth: undefined 表示密码不变；null 表示清除密码；{hash, salt} 表示设置新密码
+    update(id, data, auth) {
+      const current = toRecord(getStmt.get(id))
+      if (!current) return null
+
+      let hash = current.passwordHash || ''
+      let salt = current.passwordSalt || ''
+      if (auth === null) {
+        hash = ''
+        salt = ''
+      } else if (auth && auth.hash) {
+        hash = auth.hash
+        salt = auth.salt
+      }
+
       const now = Date.now()
-      const info = updateStmt.run(JSON.stringify(data), now, id)
-      if (!info.changes) return null
-      return { updatedAt: now }
+      updateStmt.run(JSON.stringify(data), hash || null, salt || null, now, id)
+      return { updatedAt: now, passwordHash: hash, passwordSalt: salt }
     },
     remove(id) {
       return deleteStmt.run(id).changes > 0
@@ -111,27 +143,55 @@ function createJsonStore() {
     fs.renameSync(tmp, file)
   }
 
+  function wrap(id) {
+    const it = items[id]
+    if (!it) return null
+    return {
+      id: id,
+      editKey: it.editKey,
+      data: it.data,
+      passwordHash: it.passwordHash || '',
+      passwordSalt: it.passwordSalt || '',
+      createdAt: it.createdAt,
+      updatedAt: it.updatedAt
+    }
+  }
+
   return {
     name: 'json',
     file: file,
-    create(id, editKey, data) {
+    create(id, editKey, data, auth) {
       const now = Date.now()
-      items[id] = { editKey: editKey, data: data, createdAt: now, updatedAt: now }
+      const a = auth || {}
+      items[id] = {
+        editKey: editKey,
+        data: data,
+        passwordHash: a.hash || '',
+        passwordSalt: a.salt || '',
+        createdAt: now,
+        updatedAt: now
+      }
       flush()
-      return { id: id, editKey: editKey, data: data, createdAt: now, updatedAt: now }
+      return wrap(id)
     },
     get(id) {
-      const it = items[id]
-      if (!it) return null
-      return { id: id, editKey: it.editKey, data: it.data, createdAt: it.createdAt, updatedAt: it.updatedAt }
+      return wrap(id)
     },
-    update(id, data) {
+    update(id, data, auth) {
       const it = items[id]
       if (!it) return null
+
       it.data = data
+      if (auth === null) {
+        it.passwordHash = ''
+        it.passwordSalt = ''
+      } else if (auth && auth.hash) {
+        it.passwordHash = auth.hash
+        it.passwordSalt = auth.salt
+      }
       it.updatedAt = Date.now()
       flush()
-      return { updatedAt: it.updatedAt }
+      return { updatedAt: it.updatedAt, passwordHash: it.passwordHash, passwordSalt: it.passwordSalt }
     },
     remove(id) {
       if (!items[id]) return false

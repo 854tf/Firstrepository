@@ -125,4 +125,107 @@ describe('简历工坊 API', function () {
     const traversal = await fetch(base + '/../server.js')
     assert.ok(traversal.status === 403 || traversal.status === 404)
   })
+
+  it('设置访问密码后，读接口要求密码，编辑密钥仍可直读', async function () {
+    const created = await (await request('POST', '/api/resumes', {
+      data: { profile: { name: '加密简历' } },
+      password: 'open-sesame'
+    })).json()
+    assert.equal(created.protected, true)
+
+    const anonymous = await fetch(base + '/api/resumes/' + created.id)
+    assert.equal(anonymous.status, 401)
+    const errBody = await anonymous.json()
+    assert.equal(errBody.locked, true)
+
+    const wrong = await fetch(base + '/api/resumes/' + created.id, { headers: { 'x-access-key': 'guess' } })
+    assert.equal(wrong.status, 401)
+
+    const ok = await fetch(base + '/api/resumes/' + created.id, { headers: { 'x-access-key': 'open-sesame' } })
+    assert.equal(ok.status, 200)
+    const doc = await ok.json()
+    assert.equal(doc.data.profile.name, '加密简历')
+    assert.equal(doc.data.passwordHash, undefined, '不能把密码哈希返回给前端')
+    assert.equal(doc.data.passwordSalt, undefined)
+
+    const byOwner = await fetch(base + '/api/resumes/' + created.id, { headers: { 'x-edit-key': created.editKey } })
+    assert.equal(byOwner.status, 200)
+  })
+
+  it('可以修改密码、取消密码', async function () {
+    const created = await (await request('POST', '/api/resumes', {
+      data: { profile: { name: '改密码' } },
+      password: 'first-pass'
+    })).json()
+    const headers = { 'x-edit-key': created.editKey }
+
+    const changed = await request('PUT', '/api/resumes/' + created.id,
+      { data: { profile: { name: '改密码' } }, password: 'second-pass' }, headers)
+    assert.equal(changed.status, 200)
+    assert.equal((await changed.json()).protected, true)
+
+    const oldPw = await fetch(base + '/api/resumes/' + created.id, { headers: { 'x-access-key': 'first-pass' } })
+    assert.equal(oldPw.status, 401, '旧密码应失效')
+
+    const newPw = await fetch(base + '/api/resumes/' + created.id, { headers: { 'x-access-key': 'second-pass' } })
+    assert.equal(newPw.status, 200)
+
+    const cleared = await request('PUT', '/api/resumes/' + created.id,
+      { data: { profile: { name: '改密码' } }, password: '' }, headers)
+    assert.equal((await cleared.json()).protected, false)
+
+    const open = await fetch(base + '/api/resumes/' + created.id)
+    assert.equal(open.status, 200)
+  })
+
+  it('过短的密码返回 400', async function () {
+    const res = await request('POST', '/api/resumes', { data: { profile: { name: '弱密码' } }, password: '12' })
+    assert.equal(res.status, 400)
+  })
+
+  it('打印页内联简历数据，未带令牌时拒绝访问加密简历', async function () {
+    const created = await (await request('POST', '/api/resumes', { data: { profile: { name: '打印页' } } })).json()
+    const page = await fetch(base + '/print/' + created.id)
+    assert.equal(page.status, 200)
+    const html = await page.text()
+    assert.match(html, /name="resume-boot" content="[A-Za-z0-9+/=]+"/)
+    assert.ok(html.indexOf('打印页') > -1 || html.indexOf('resume-boot') > -1)
+
+    const locked = await (await request('POST', '/api/resumes', {
+      data: { profile: { name: '打印页加密' } }, password: 'print-pass'
+    })).json()
+    const denied = await fetch(base + '/print/' + locked.id)
+    assert.equal(denied.status, 401)
+  })
+
+  it('服务端 PDF 导出：公开简历可导出，加密简历必须先过密码', async function () {
+    const created = await (await request('POST', '/api/resumes', {
+      data: { profile: { name: '导出测试', jobTitle: '后端开发' }, summary: '测试导出' }
+    })).json()
+
+    const res = await fetch(base + '/api/resumes/' + created.id + '/pdf', { method: 'POST' })
+
+    if (res.status === 501) {
+      assert.match((await res.json()).error, /Chrome|Edge/)
+    } else {
+      assert.equal(res.status, 200)
+      assert.match(res.headers.get('content-type') || '', /application\/pdf/)
+      const buf = Buffer.from(await res.arrayBuffer())
+      assert.ok(buf.length > 5000, 'PDF 体积过小，可能渲染成了空白页')
+      assert.equal(buf.slice(0, 5).toString('latin1'), '%PDF-')
+    }
+
+    const locked = await (await request('POST', '/api/resumes', {
+      data: { profile: { name: '导出加密' } }, password: 'pdf-pass'
+    })).json()
+
+    const denied = await fetch(base + '/api/resumes/' + locked.id + '/pdf', { method: 'POST' })
+    assert.equal(denied.status, 401)
+
+    const allowed = await fetch(base + '/api/resumes/' + locked.id + '/pdf', {
+      method: 'POST',
+      headers: { 'x-access-key': 'pdf-pass' }
+    })
+    assert.ok(allowed.status === 200 || allowed.status === 501)
+  })
 })
